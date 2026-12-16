@@ -19,12 +19,6 @@ The scripts cover:
     within-individual and co-twin control designs
 
 
-DATA
-----
-No data are included in this repository. The data contain individual-level
-participant information and cannot be shared here. Access must be requested
-from the TEDS research team.
-
 
 SCRIPTS (run in this order)
 ---------------------------
@@ -72,17 +66,6 @@ SCRIPTS (run in this order)
         - Contextual and individual factors linked to post-birth symptoms
 
 
-BEFORE RUNNING
---------------
-1. Change the file paths. Scripts use setwd() and full paths from the author's
-   computer, for both input and output files.
-2. Create a folder called "Datasets" inside the working directory.
-3. Scripts 1 and 3 save their CSV files to the working directory, but later
-   scripts read them from "Datasets". Move each file there before continuing.
-4. Script 5b reads a combined file of univariate estimates
-   (uni_ACE_cont_combined_250826.csv), which is not saved under that name by
-   the script 5 files.
-
 
 KEY VARIABLES
 -------------
@@ -100,18 +83,4 @@ SDQ                   Strengths and Difficulties Questionnaire.
 p / t / c in names    Parent, teacher or self (child) report.
 
 
-SOFTWARE
---------
-R, with these packages:
-  Data:      tidyverse, dplyr, tidyr, reshape2, foreign, openxlsx
-  Models:    OpenMx, lavaan, lmerTest, survival, sandwich, lmtest, MASS, ltm
-  Results:   broom.mixed, effectsize, parameters, tableone, psych, Hmisc,
-             e1071, pwr, mvtnorm
-  Plots:     ggplot2, survminer, corrplot, paletteer
 
-
-CREDITS
--------
-The twin model scripts are adapted from code by Yujing Lin (script 5, binary)
-and from twin modelling summer school materials, including bivariate model
-notes by Fruhling Rijsdijk (script 6).
