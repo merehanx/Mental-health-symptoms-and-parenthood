@@ -1,0 +1,4 @@
+# Ignore everything except the numbered R scripts, so data is never uploaded
+/*
+!/.gitignore
+!/[1-7]*.R
