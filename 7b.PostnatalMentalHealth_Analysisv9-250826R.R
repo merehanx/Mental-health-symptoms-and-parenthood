@@ -2,7 +2,6 @@
 # Early parenthood on postnatal Mental health 
 # Script 7b = Run postnatal analysis. 
 # V4 --> Edited MZ-differences design codes
-# Data file: /Users/meredith/Desktop/Early parenthood project/3. Data analysis/Datasets/Earlyparenthood-postnatal_010125.csv, missing values are 'NA', Data is wide (scores ending with 1= twin1, 2=twin2)
 # Phenotype: Child vs. no child and internalising and externalising 
 # Date: 29/10/25
 # We will run three models: 
@@ -50,8 +49,26 @@ data <-rename(data, age4 = dtwbage1, age7parent=gpbage, age7teacher = gtqage1 , 
 # Not z-standardised
 # Create a vector with the variables you want to scale
 vars <- c("PatnerSupportTot", "PatnerHostilityTot", "ases", "RelationSatisfaction", "AQthHOUDENr", 
-          "FinancialStrain", "ICQfussyTotal", "Y26SDQcconduct1", "Y26SDQcemo1", "Childtime_elapsedQtoAgeatfirstbirth", "EPDSTotal",
+          "FinancialStrain", "ICQfussyTotal", "Y26SDQcconduct1", "Y26SDQcemo1", "EPDSTotal",
           "Extinterceptself", "Emointerceptself", "Extslopeself", "Emoslopeself")
+
+# ---- Put post-child (_dropped) scores on the same scale as the pre-child scores ----
+# Script 3 z-scored the pre-child scores within each wave, but the _dropped scores are still raw (0-10).
+# Convert them with the SAME wave mean and SD, so that post minus pre = change relative to the cohort.
+raw_scores <- read.csv("Datasets/Earlyparenthood-cleaned.csv")   # scores before script 3 scaled them
+
+for (v in c("Y16SDQcemo1", "Y21SDQcemo1", "Y26SDQcemo1",
+            "Y16SDQcconduct1", "Y21SDQcconduct1", "Y26SDQcconduct1")) {
+  dropped <- paste0(v, "_dropped")
+  data[[dropped]] <- (data[[dropped]] - mean(raw_scores[[v]], na.rm = TRUE)) /
+    sd(raw_scores[[v]], na.rm = TRUE)
+}
+rm(raw_scores)
+
+# Keep the wave-standardised Y26 scores for the pre/post scores, 
+# because Y26SDQcemo1 and Y26SDQcconduct1 are residualised and re-scaled below
+data$Y26SDQcemo1_wave     <- data$Y26SDQcemo1
+data$Y26SDQcconduct1_wave <- data$Y26SDQcconduct1
 
 #Control for age and sex for the postnatal variables
 data$Y26SDQcconduct1 <- residuals(lm(Y26SDQcconduct1 ~ sex1 + age26self, data = data, na.action = "na.exclude"))
@@ -68,156 +85,28 @@ table(data$Havechildbywave26)
 
 #---------------------------------------------------------------------------------------------------
 #1
-# Between-indv t-test: Mental health at wave 26 as an outcome, comparing those with and without children 
+# Between-indv: Mental health at wave 26 as an outcome, comparing those with and without children 
 # Run for internalising first 
 #---------------------------------------------------------------------------------------------------
 
 # ============================================================================
-# 1A. Between-individual T-tests: Parents vs Non-parents on Y26 mental health
+# 1A. Between-individual data: Parents vs Non-parents on Y26 mental health
 # ============================================================================
 
 # ---- Filter to complete cases for each outcome ----
+# NOTE (16/12/26): Havechildbywave26 == 1 includes people whose first child was born AFTER they
+# answered the Y26 questionnaire. Keep non-parents, and parents whose child was already born.
 emo_between <- data %>%
-  dplyr::filter(!is.na(Y26SDQcemo1), !is.na(Havechildbywave26))
+  dplyr::filter(!is.na(Y26SDQcemo1), !is.na(Havechildbywave26)) %>%
+  dplyr::filter(Havechildbywave26 == 0 | ageatfirstbirth <= age26self)
 
 conduct_between <- data %>%
-  dplyr::filter(!is.na(Y26SDQcconduct1), !is.na(Havechildbywave26))
-
-
-# ---- Run Welch's t-tests (default: unequal variances assumed) ----
-t_test_between_emo <- t.test(
-  Y26SDQcemo1 ~ Havechildbywave26,
-  data = emo_between
-)
-t_test_between_emo
-
-t_test_between_conduct <- t.test(
-  Y26SDQcconduct1 ~ Havechildbywave26,
-  data = conduct_between
-)
-t_test_between_conduct
-
-
-# ---- Calculate Cohen's d ----
-d_between_emo <- cohens_d(
-  Y26SDQcemo1 ~ Havechildbywave26,
-  data = emo_between
-)
-d_between_emo
-
-d_between_conduct <- cohens_d(
-  Y26SDQcconduct1 ~ Havechildbywave26,
-  data = conduct_between
-)
-d_between_conduct
-
-
-# ---- Extract group means and SDs ----
-means_emo <- emo_between %>%
-  group_by(Havechildbywave26) %>%
-  summarise(
-    mean = mean(Y26SDQcemo1, na.rm = TRUE),
-    sd   = sd(Y26SDQcemo1, na.rm = TRUE),
-    n    = sum(!is.na(Y26SDQcemo1))
-  )
-means_emo
-
-means_conduct <- conduct_between %>%
-  group_by(Havechildbywave26) %>%
-  summarise(
-    mean = mean(Y26SDQcconduct1, na.rm = TRUE),
-    sd   = sd(Y26SDQcconduct1, na.rm = TRUE),
-    n    = sum(!is.na(Y26SDQcconduct1))
-  )
-means_conduct
-
-
-# ---- Build summary table matching your within-individual t-test format ----
-t_test_between_summary <- tibble::tibble(
-  Comparison = c("SDQ Emotional", "SDQ Conduct"),
-  
-  Mean_nochild = c(
-    means_emo$mean[means_emo$Havechildbywave26 == 0],
-    means_conduct$mean[means_conduct$Havechildbywave26 == 0]
-  ),
-  
-  Mean_child = c(
-    means_emo$mean[means_emo$Havechildbywave26 == 1],
-    means_conduct$mean[means_conduct$Havechildbywave26 == 1]
-  ),
-  
-  Mean_diff = c(
-    means_emo$mean[means_emo$Havechildbywave26 == 1] - 
-      means_emo$mean[means_emo$Havechildbywave26 == 0],
-    means_conduct$mean[means_conduct$Havechildbywave26 == 1] - 
-      means_conduct$mean[means_conduct$Havechildbywave26 == 0]
-  ),
-  
-  t_value = c(
-    unname(t_test_between_emo$statistic),
-    unname(t_test_between_conduct$statistic)
-  ),
-  
-  df = c(
-    unname(t_test_between_emo$parameter),
-    unname(t_test_between_conduct$parameter)
-  ),
-  
-  p_value = c(
-    t_test_between_emo$p.value,
-    t_test_between_conduct$p.value
-  ),
-  
-  conf_low = c(
-    t_test_between_emo$conf.int[1],
-    t_test_between_conduct$conf.int[1]
-  ),
-  
-  conf_high = c(
-    t_test_between_emo$conf.int[2],
-    t_test_between_conduct$conf.int[2]
-  ),
-  
-  cohens_d = c(
-    d_between_emo$Cohens_d,
-    d_between_conduct$Cohens_d
-  ),
-  
-  d_ci_low = c(
-    d_between_emo$CI_low,
-    d_between_conduct$CI_low
-  ),
-  
-  d_ci_high = c(
-    d_between_emo$CI_high,
-    d_between_conduct$CI_high
-  ),
-  
-  N_nochild = c(
-    means_emo$n[means_emo$Havechildbywave26 == 0],
-    means_conduct$n[means_conduct$Havechildbywave26 == 0]
-  ),
-  
-  N_child = c(
-    means_emo$n[means_emo$Havechildbywave26 == 1],
-    means_conduct$n[means_conduct$Havechildbywave26 == 1]
-  )
-) %>%
-  mutate(across(where(is.numeric), ~round(., 3)))
-
-t_test_between_summary
-
-
-# ---- Save to Excel ----
-write.xlsx(
-  t_test_between_summary,
-  "/Users/meredith/Desktop/Early parenthood project/4. Results/Aim4-Postnatalmentalhealth/BetweenIndividual-Postnatal-Ttest_results_mentalhealth.xlsx"
-)
+  dplyr::filter(!is.na(Y26SDQcconduct1), !is.na(Havechildbywave26)) %>%
+  dplyr::filter(Havechildbywave26 == 0 | ageatfirstbirth <= age26self)
 
 
 #---------------------------------------------------------------------------------------------------
-# 1B.Run within-individual difference before and after having a child
-# Run a within individual T-test 
+# 1B. Create pre- and post-child scores for the within-individual models
 #---------------------------------------------------------------------------------------------------
 
 # Make a column for post-child data using previously dropped datapoints (should the post-child datapoints)
@@ -234,9 +123,8 @@ data <- data %>%
         TRUE ~ NA_real_
       ),
       TRUE ~ NA_real_
-    ),
-    # Standardise (z-score): mean = 0, SD = 1, NAs preserved
-    postnatalemotional26_self = as.numeric(scale(postnatalemotional26_self))
+    )
+    # Not z-scored again here: that would set the pre and post means to 0
   )
 
 describe(data$postnatalemotional26_self) 
@@ -249,16 +137,15 @@ data <- data %>%
   mutate(
     prechildemotional26_self = case_when(
       Havechildbywave26 == 1 ~ case_when(
-        # Keep replacing to the earliest pre-birth time-point if there is one
-        (ageatfirstbirth > age16self) & !is.na(Y16SDQcemo1) ~ Y16SDQcemo1,
+        # NOTE (16/12/26): use the LAST score before the birth (Y21, otherwise Y16). Previously used the earliest.
+        # Y26 is not used as a pre-child score because there is no later wave to compare it with.
         (ageatfirstbirth > age21self) & !is.na(Y21SDQcemo1) ~ Y21SDQcemo1,
-        (ageatfirstbirth > age26self) & !is.na(Y26SDQcemo1) ~ Y26SDQcemo1,
+        (ageatfirstbirth > age16self) & !is.na(Y16SDQcemo1) ~ Y16SDQcemo1,
         TRUE ~ NA_real_
       ),
       TRUE ~ NA_real_
-    ),
-    # Standardise (z-score): mean = 0, SD = 1, NAs preserved
-    prechildemotional26_self = as.numeric(scale(prechildemotional26_self))
+    )
+    # Not z-scored again here: that would set the pre and post means to 0
   )
 
 describe(data$prechildemotional26_self)
@@ -278,9 +165,8 @@ data <- data %>%
         TRUE ~ NA_real_
       ),
       TRUE ~ NA_real_
-    ),
-    # Standardise (z-score): mean = 0, SD = 1, NAs preserved
-    postnatalconduct26_self = as.numeric(scale(postnatalconduct26_self))
+    )
+    # Not z-scored again here: that would set the pre and post means to 0
   )
 
 describe(data$postnatalconduct26_self)
@@ -291,23 +177,21 @@ data <- data %>%
   mutate(
     prechildconduct26_self = case_when(
       Havechildbywave26 == 1 ~ case_when(
-        # Earliest pre-birth time-point
-        ageatfirstbirth > age16self & !is.na(Y16SDQcconduct1) ~ Y16SDQcconduct1,
+        # NOTE (16/12/26): use the LAST score before the birth (Y21, otherwise Y16), as for emotional
         ageatfirstbirth > age21self & !is.na(Y21SDQcconduct1) ~ Y21SDQcconduct1,
-        ageatfirstbirth > age26self & !is.na(Y26SDQcconduct1) ~ Y26SDQcconduct1,
+        ageatfirstbirth > age16self & !is.na(Y16SDQcconduct1) ~ Y16SDQcconduct1,
         TRUE ~ NA_real_
       ),
       TRUE ~ NA_real_
-    ),
-    # Standardise (z-score): mean = 0, SD = 1, NAs preserved
-    prechildconduct26_self = as.numeric(scale(prechildconduct26_self))
+    )
+    # Not z-scored again here: that would set the pre and post means to 0
   )
 
 describe(data$prechildconduct26_self)
 
 
 #----------------------------------------------
-# Within-person T-test 
+# Keep parents with both a pre- and post-child score
 #----------------------------------------------
 
 emo_paired <- data %>%
@@ -326,105 +210,12 @@ conduct_paired <- data %>%
     )
   )
 
-
-t_test_result_SDQemo <- t.test(
-  emo_paired$postnatalemotional26_self,
-  emo_paired$prechildemotional26_self,
-  paired = TRUE
-)
-t_test_result_SDQemo
-
-t_test_result_SDQconduct <- t.test(
-  conduct_paired$postnatalconduct26_self,
-  conduct_paired$prechildconduct26_self,
-  paired = TRUE
-)
-
-t_test_result_SDQconduct
-
-
-# ---- Calculate Cohen's d for paired samples ----
-d_paired_emo <- cohens_d(
-  emo_paired$postnatalemotional26_self,
-  emo_paired$prechildemotional26_self,
-  paired = TRUE
-)
-d_paired_emo
-
-d_paired_conduct <- cohens_d(
-  conduct_paired$postnatalconduct26_self,
-  conduct_paired$prechildconduct26_self,
-  paired = TRUE
-)
-d_paired_conduct
-
-# ---- Extract key stats into a summary table ----
-t_test_summary <- tibble::tibble(
-  Comparison = c("SDQ Emotional", "SDQ Conduct"),
-  
-  Mean_post = c(
-    mean(emo_paired$postnatalemotional26_self, na.rm = TRUE),
-    mean(conduct_paired$postnatalconduct26_self, na.rm = TRUE)
-  ),
-  
-  Mean_pre = c(
-    mean(emo_paired$prechildemotional26_self, na.rm = TRUE),
-    mean(conduct_paired$prechildconduct26_self, na.rm = TRUE)
-  ),
-  
-  t_value = c(
-    unname(t_test_result_SDQemo$statistic),
-    unname(t_test_result_SDQconduct$statistic)
-  ),
-  
-  df = c(
-    unname(t_test_result_SDQemo$parameter),
-    unname(t_test_result_SDQconduct$parameter)
-  ),
-  
-  p_value = c(
-    t_test_result_SDQemo$p.value,
-    t_test_result_SDQconduct$p.value
-  ),
-  
-  conf_low = c(
-    t_test_result_SDQemo$conf.int[1],
-    t_test_result_SDQconduct$conf.int[1]
-  ),
-  
-  conf_high = c(
-    t_test_result_SDQemo$conf.int[2],
-    t_test_result_SDQconduct$conf.int[2]
-  ),
-  
-  cohens_d = c(
-    d_paired_emo$Cohens_d,
-    d_paired_conduct$Cohens_d
-  ),
-  
-  d_CI_low = c(
-    d_paired_emo$CI_low,
-    d_paired_conduct$CI_low
-  ),
-  
-  d_CI_high = c(
-    d_paired_emo$CI_high,
-    d_paired_conduct$CI_high
-  ),
-  
-  N = c(
-    nrow(emo_paired),
-    nrow(conduct_paired)
-  )
-)
-t_test_summary
-
-# ---- Round for neatness ----
-t_test_summary <- t_test_summary %>%
-  mutate(across(where(is.numeric), ~round(., 3)))
-
-# ---- Save to Excel ----
-write.xlsx(t_test_summary, "/Users/meredith/Desktop/Early parenthood project/4. Results/Aim4-Postnatalmentalhealth/WithinIndividual-Postnatal-Ttest_results_mentalhealth.xlsx")
+# NOTE (16/12/26): time elapsed (years from the pre-child score to the birth) is no longer z-scored
+# over all parents. It is centred on the parents in each model, so the intercept = the AVERAGE change.
+emo_paired <- emo_paired %>%
+  mutate(elapsed_centred = Childtime_elapsedQtoAgeatfirstbirth - mean(Childtime_elapsedQtoAgeatfirstbirth, na.rm = TRUE))
+conduct_paired <- conduct_paired %>%
+  mutate(elapsed_centred = Childtime_elapsedQtoAgeatfirstbirth - mean(Childtime_elapsedQtoAgeatfirstbirth, na.rm = TRUE))
 
 
 #---------------------------------------------------------------------------------------------------
@@ -458,7 +249,7 @@ describe(emo_paired$Childtime_elapsedQtoAgeatfirstbirth)
 # Emotional
 lm_within_emo <- lmer(
   I(postnatalemotional26_self - prechildemotional26_self) ~ 
-    Childtime_elapsedQtoAgeatfirstbirth  + (1 | randomfamid),
+    elapsed_centred + (1 | randomfamid),
   data = emo_paired
 )
 summary(lm_within_emo)
@@ -466,8 +257,9 @@ confint(lm_within_emo)
 
 # Conduct
 lm_within_conduct <- lmer(
-  I(postnatalconduct26_self - prechildconduct26_self)  ~ Havechildbywave26 +
-    Childtime_elapsedQtoAgeatfirstbirth +  (1 | randomfamid),
+  # Havechildbywave26 removed (16/12/26): everyone in this model is a parent
+  I(postnatalconduct26_self - prechildconduct26_self) ~ 
+    elapsed_centred + (1 | randomfamid),
   data = conduct_paired
 )
 summary(lm_within_conduct)
@@ -554,6 +346,31 @@ discordant_all <- datapostnatal26 %>%
          pair_size == 2) %>%
   mutate(zygos_factor = factor(zygos, labels = c("MZ", "DZ")))
 
+# NOTE (16/12/26): for the Y26 co-twin comparison, keep only pairs where the twin with a child
+# was already a parent at the Y26 questionnaire. The difference-score models still use discordant_all.
+discordant_y26 <- discordant_all %>%
+  group_by(randomfamid) %>%
+  dplyr::filter(any(Havechildbywave26 == 1 & ageatfirstbirth <= age26self, na.rm = TRUE)) %>%
+  ungroup()
+
+# NOTE (16/12/26): the Y26 co-twin models now use COMPLETE PAIRS only (both twins have the Y26 score
+# and the pre-child intercept and slope), so the parenthood estimate is a within-pair comparison.
+# They also adjust for the pre-child intercept and slope, like the full-sample between models.
+complete_pairs <- function(d, vars) {
+  d %>%
+    dplyr::filter(if_all(all_of(vars), ~ !is.na(.x))) %>%
+    group_by(randomfamid) %>%
+    dplyr::filter(n() == 2) %>%
+    ungroup()
+}
+
+cotwin_y26_emo     <- complete_pairs(discordant_y26, c("Y26SDQcemo1", "Emointerceptself", "Emoslopeself"))
+cotwin_y26_conduct <- complete_pairs(discordant_y26, c("Y26SDQcconduct1", "Extinterceptself", "Extslopeself"))
+
+# Number of complete pairs, by zygosity
+table(cotwin_y26_emo$zygos_factor) / 2
+table(cotwin_y26_conduct$zygos_factor) / 2
+
 
 # ---- Reshape from long to wide: one row per pair ----
 # Each pair becomes one row with separate columns for the twin with a child (_child)
@@ -578,192 +395,6 @@ nrow(discordant_paired)                # total discordant pairs
 table(discordant_paired$zygos_factor)  # MZ vs DZ discordant pair counts
 
 
-# ---- Filter to pairs with complete data for each outcome ----
-disc_emo <- discordant_paired %>%
-  dplyr::filter(!is.na(Y26SDQcemo1_child), !is.na(Y26SDQcemo1_nochild))
-
-disc_conduct <- discordant_paired %>%
-  dplyr::filter(!is.na(Y26SDQcconduct1_child), !is.na(Y26SDQcconduct1_nochild))
-
-
-# ============================================================================
-# T-test first
-# Using all discordant pairs (MZ + DZ combined)
-# ============================================================================
-
-# ---- Paired t-tests ----
-t_test_disc_emo <- t.test(
-  disc_emo$Y26SDQcemo1_child,
-  disc_emo$Y26SDQcemo1_nochild,
-  paired = TRUE
-)
-t_test_disc_emo
-
-t_test_disc_conduct <- t.test(
-  disc_conduct$Y26SDQcconduct1_child,
-  disc_conduct$Y26SDQcconduct1_nochild,
-  paired = TRUE
-)
-t_test_disc_conduct
-
-
-# ---- Paired Cohen's d ----
-d_disc_emo <- cohens_d(
-  disc_emo$Y26SDQcemo1_child,
-  disc_emo$Y26SDQcemo1_nochild,
-  paired = TRUE
-)
-d_disc_emo
-
-d_disc_conduct <- cohens_d(
-  disc_conduct$Y26SDQcconduct1_child,
-  disc_conduct$Y26SDQcconduct1_nochild,
-  paired = TRUE
-)
-d_disc_conduct
-
-
-# ============================================================================
-# Using only MZ discordant pairs only (strongest genetic control)
-# ============================================================================
-
-disc_emo_MZ <- disc_emo %>% dplyr::filter(zygos_factor == "MZ")
-disc_conduct_MZ <- disc_conduct %>% dplyr::filter(zygos_factor == "MZ")
-
-# ---- Paired t-tests (MZ only) ----
-t_test_MZ_emo <- t.test(
-  disc_emo_MZ$Y26SDQcemo1_child,
-  disc_emo_MZ$Y26SDQcemo1_nochild,
-  paired = TRUE
-)
-t_test_MZ_emo
-
-t_test_MZ_conduct <- t.test(
-  disc_conduct_MZ$Y26SDQcconduct1_child,
-  disc_conduct_MZ$Y26SDQcconduct1_nochild,
-  paired = TRUE
-)
-t_test_MZ_conduct
-
-
-# ---- Paired Cohen's d (MZ only) ----
-d_MZ_emo <- cohens_d(
-  disc_emo_MZ$Y26SDQcemo1_child,
-  disc_emo_MZ$Y26SDQcemo1_nochild,
-  paired = TRUE
-)
-d_MZ_emo
-
-d_MZ_conduct <- cohens_d(
-  disc_conduct_MZ$Y26SDQcconduct1_child,
-  disc_conduct_MZ$Y26SDQcconduct1_nochild,
-  paired = TRUE
-)
-d_MZ_conduct
-
-
-# ============================================================================
-# Build summary table
-# ============================================================================
-
-cotwin_summary <- tibble::tibble(
-  Sample = c("All discordant", "All discordant",
-             "MZ discordant only", "MZ discordant only"),
-  
-  Comparison = c("SDQ Emotional", "SDQ Conduct",
-                 "SDQ Emotional", "SDQ Conduct"),
-  
-  Mean_child = c(
-    mean(disc_emo$Y26SDQcemo1_child, na.rm = TRUE),
-    mean(disc_conduct$Y26SDQcconduct1_child, na.rm = TRUE),
-    mean(disc_emo_MZ$Y26SDQcemo1_child, na.rm = TRUE),
-    mean(disc_conduct_MZ$Y26SDQcconduct1_child, na.rm = TRUE)
-  ),
-  
-  Mean_nochild = c(
-    mean(disc_emo$Y26SDQcemo1_nochild, na.rm = TRUE),
-    mean(disc_conduct$Y26SDQcconduct1_nochild, na.rm = TRUE),
-    mean(disc_emo_MZ$Y26SDQcemo1_nochild, na.rm = TRUE),
-    mean(disc_conduct_MZ$Y26SDQcconduct1_nochild, na.rm = TRUE)
-  ),
-  
-  Mean_diff = Mean_child - Mean_nochild,
-  
-  t_value = c(
-    unname(t_test_disc_emo$statistic),
-    unname(t_test_disc_conduct$statistic),
-    unname(t_test_MZ_emo$statistic),
-    unname(t_test_MZ_conduct$statistic)
-  ),
-  
-  df = c(
-    unname(t_test_disc_emo$parameter),
-    unname(t_test_disc_conduct$parameter),
-    unname(t_test_MZ_emo$parameter),
-    unname(t_test_MZ_conduct$parameter)
-  ),
-  
-  p_value = c(
-    t_test_disc_emo$p.value,
-    t_test_disc_conduct$p.value,
-    t_test_MZ_emo$p.value,
-    t_test_MZ_conduct$p.value
-  ),
-  
-  conf_low = c(
-    t_test_disc_emo$conf.int[1],
-    t_test_disc_conduct$conf.int[1],
-    t_test_MZ_emo$conf.int[1],
-    t_test_MZ_conduct$conf.int[1]
-  ),
-  
-  conf_high = c(
-    t_test_disc_emo$conf.int[2],
-    t_test_disc_conduct$conf.int[2],
-    t_test_MZ_emo$conf.int[2],
-    t_test_MZ_conduct$conf.int[2]
-  ),
-  
-  cohens_d = c(
-    d_disc_emo$Cohens_d,
-    d_disc_conduct$Cohens_d,
-    d_MZ_emo$Cohens_d,
-    d_MZ_conduct$Cohens_d
-  ),
-  
-  d_CI_low = c(
-    d_disc_emo$CI_low,
-    d_disc_conduct$CI_low,
-    d_MZ_emo$CI_low,
-    d_MZ_conduct$CI_low
-  ),
-  
-  d_CI_high = c(
-    d_disc_emo$CI_high,
-    d_disc_conduct$CI_high,
-    d_MZ_emo$CI_high,
-    d_MZ_conduct$CI_high
-  ),
-  
-  N_pairs = c(
-    nrow(disc_emo),
-    nrow(disc_conduct),
-    nrow(disc_emo_MZ),
-    nrow(disc_conduct_MZ)
-  )
-) %>%
-  mutate(across(where(is.numeric), ~round(., 3)))
-
-cotwin_summary
-
-
-# ---- Save to Excel ----
-write.xlsx(
-  cotwin_summary,
-  "/Users/meredith/Desktop/Early parenthood project/4. Results/Aim4-Postnatalmentalhealth/CoTwinControl-BetweenindvPostnatal-Ttest_results_mentalhealth.xlsx"
-)
-
-
 # ============================================================================
 # 3B: As my sample size for discordant sibling pairs are very small (300 pairs) 
 # Will try to run a linear mixed effects model 
@@ -776,15 +407,15 @@ write.xlsx(
 
 # ---- All discordant pairs (MZ + DZ combined) ----
 mixed_disc_emo <- lmer(
-  Y26SDQcemo1 ~ Havechildbywave26 + (1 | randomfamid),
-  data = discordant_all
+  Y26SDQcemo1 ~ Havechildbywave26 + Emointerceptself + Emoslopeself + (1 | randomfamid),
+  data = cotwin_y26_emo
 )
 summary(mixed_disc_emo)
 confint(mixed_disc_emo, method = "Wald")
 
 mixed_disc_conduct <- lmer(
-  Y26SDQcconduct1 ~ Havechildbywave26 + (1 | randomfamid),
-  data = discordant_all
+  Y26SDQcconduct1 ~ Havechildbywave26 + Extinterceptself + Extslopeself + (1 | randomfamid),
+  data = cotwin_y26_conduct
 )
 summary(mixed_disc_conduct)
 confint(mixed_disc_conduct, method = "Wald")
@@ -792,15 +423,15 @@ confint(mixed_disc_conduct, method = "Wald")
 
 # ---- MZ discordant pairs only (strongest genetic control) ----
 mixed_MZ_emo <- lmer(
-  Y26SDQcemo1 ~ Havechildbywave26 + (1 | randomfamid),
-  data = discordant_all %>% filter(zygos_factor == "MZ")
+  Y26SDQcemo1 ~ Havechildbywave26 + Emointerceptself + Emoslopeself + (1 | randomfamid),
+  data = cotwin_y26_emo %>% filter(zygos_factor == "MZ")
 )
 summary(mixed_MZ_emo)
 confint(mixed_MZ_emo, method = "Wald")
 
 mixed_MZ_conduct <- lmer(
-  Y26SDQcconduct1 ~ Havechildbywave26 + (1 | randomfamid),
-  data = discordant_all %>% filter(zygos_factor == "MZ")
+  Y26SDQcconduct1 ~ Havechildbywave26 + Extinterceptself + Extslopeself + (1 | randomfamid),
+  data = cotwin_y26_conduct %>% filter(zygos_factor == "MZ")
 )
 summary(mixed_MZ_conduct)
 confint(mixed_MZ_conduct, method = "Wald")
@@ -816,101 +447,91 @@ confint(mixed_MZ_conduct, method = "Wald")
 # then compute difference scores and compare them across twins.
 # ----------------------------------------------------------------------------
 
-# ---- 1. Fill postnatal scores for the no-child twin -------------------------
-# Use the wave at which the co-twin (parent) has a non-missing "dropped" score
+# NOTE (16/12/26): both twins now use the same two waves, set by the twin with a child:
+#   pre  = the last score BEFORE the birth (Y21, otherwise Y16)
+#   post = the first score AFTER the birth (Y16, otherwise Y21, otherwise Y26)
+# Previously the no-child twin could be measured at different waves from their co-twin.
 
+# ---- 1. Find the pre and post waves used by the twin with a child ----------
 discordant_all <- discordant_all %>%
-  group_by(randomfamid) %>%
   mutate(
-    # Conduct
-    postnatalconduct26_self = case_when(
-      Havechildbywave26 == 0 &
-        !is.na(Y26SDQcconduct1_dropped[Havechildbywave26 == 1]) ~ Y26SDQcconduct1,
-      Havechildbywave26 == 0 &
-        !is.na(Y21SDQcconduct1_dropped[Havechildbywave26 == 1]) ~ Y21SDQcconduct1,
-      Havechildbywave26 == 0 &
-        !is.na(Y16SDQcconduct1_dropped[Havechildbywave26 == 1]) ~ Y16SDQcconduct1,
-      TRUE ~ postnatalconduct26_self
-    ),
-    # Emotional
-    postnatalemotional26_self = case_when(
-      Havechildbywave26 == 0 &
-        !is.na(Y26SDQcemo1_dropped[Havechildbywave26 == 1]) ~ Y26SDQcemo1,
-      Havechildbywave26 == 0 &
-        !is.na(Y21SDQcemo1_dropped[Havechildbywave26 == 1]) ~ Y21SDQcemo1,
-      Havechildbywave26 == 0 &
-        !is.na(Y16SDQcemo1_dropped[Havechildbywave26 == 1]) ~ Y16SDQcemo1,
-      TRUE ~ postnatalemotional26_self
-    )
-  ) %>%
-  ungroup()
-
-# Sanity checks
-describe(discordant_all$postnatalconduct26_self)
-describe(discordant_all$postnatalemotional26_self)
-
-discordant_all %>%
-  group_by(zygos, Havechildbywave26) %>%
-  summarise(
-    n = sum(!is.na(postnatalconduct26_self)),
-    mean_postnatal_conduct = mean(postnatalconduct26_self, na.rm = TRUE),
-    sd_postnatal_conduct   = sd(postnatalconduct26_self, na.rm = TRUE),
-    mean_postnatal_emo     = mean(postnatalemotional26_self, na.rm = TRUE),
-    sd_postnatal_emo       = sd(postnatalemotional26_self, na.rm = TRUE),
-    .groups = "drop"
-  )
-
-
-
-# ---- 2. Determine the wave in which the parent twin had their child --------
-# Then propagate that birth_wave across both twins in the family
-
-discordant_all <- discordant_all %>%
-  group_by(randomfamid) %>%
-  mutate(
-    birth_wave = case_when(
-      Havechildbywave26 == 1 & ageatfirstbirth > age26self ~ 26,
-      Havechildbywave26 == 1 & ageatfirstbirth > age21self ~ 21,
-      Havechildbywave26 == 1 & ageatfirstbirth > age16self ~ 16,
+    pre_wave_emo = case_when(
+      Havechildbywave26 == 1 & ageatfirstbirth > age21self & !is.na(Y21SDQcemo1) ~ 21,
+      Havechildbywave26 == 1 & ageatfirstbirth > age16self & !is.na(Y16SDQcemo1) ~ 16,
       TRUE ~ NA_real_
     ),
-    # Assign the parent twin's birth_wave to both members of the pair
-    birth_wave = birth_wave[Havechildbywave26 == 1]
+    post_wave_emo = case_when(
+      Havechildbywave26 == 1 & ageatfirstbirth <= age16self & !is.na(Y16SDQcemo1_dropped) ~ 16,
+      Havechildbywave26 == 1 & ageatfirstbirth <= age21self & !is.na(Y21SDQcemo1_dropped) ~ 21,
+      Havechildbywave26 == 1 & ageatfirstbirth <= age26self & !is.na(Y26SDQcemo1_dropped) ~ 26,
+      TRUE ~ NA_real_
+    ),
+    pre_wave_conduct = case_when(
+      Havechildbywave26 == 1 & ageatfirstbirth > age21self & !is.na(Y21SDQcconduct1) ~ 21,
+      Havechildbywave26 == 1 & ageatfirstbirth > age16self & !is.na(Y16SDQcconduct1) ~ 16,
+      TRUE ~ NA_real_
+    ),
+    post_wave_conduct = case_when(
+      Havechildbywave26 == 1 & ageatfirstbirth <= age16self & !is.na(Y16SDQcconduct1_dropped) ~ 16,
+      Havechildbywave26 == 1 & ageatfirstbirth <= age21self & !is.na(Y21SDQcconduct1_dropped) ~ 21,
+      Havechildbywave26 == 1 & ageatfirstbirth <= age26self & !is.na(Y26SDQcconduct1_dropped) ~ 26,
+      TRUE ~ NA_real_
+    )
   ) %>%
+  # Give both twins the waves of the twin with a child
+  group_by(randomfamid) %>%
+  mutate(across(c(pre_wave_emo, post_wave_emo, pre_wave_conduct, post_wave_conduct),
+                ~ .x[Havechildbywave26 == 1][1])) %>%
   ungroup()
 
-describe(discordant_all$birth_wave)
+table(pre = discordant_all$pre_wave_emo, post = discordant_all$post_wave_emo)
+
+
+# ---- 2. Fill POSTNATAL scores for the no-child twin ------------------------
+discordant_all <- discordant_all %>%
+  mutate(
+    postnatalemotional26_self = case_when(
+      Havechildbywave26 == 1 ~ postnatalemotional26_self,
+      post_wave_emo == 16 ~ Y16SDQcemo1,
+      post_wave_emo == 21 ~ Y21SDQcemo1,
+      post_wave_emo == 26 ~ Y26SDQcemo1_wave,
+      TRUE ~ NA_real_
+    ),
+    postnatalconduct26_self = case_when(
+      Havechildbywave26 == 1 ~ postnatalconduct26_self,
+      post_wave_conduct == 16 ~ Y16SDQcconduct1,
+      post_wave_conduct == 21 ~ Y21SDQcconduct1,
+      post_wave_conduct == 26 ~ Y26SDQcconduct1_wave,
+      TRUE ~ NA_real_
+    )
+  )
 
 
 # ---- 3. Fill PRECHILD scores for the no-child twin -------------------------
-# Use the wave BEFORE the parent's birth_wave
-
 discordant_all <- discordant_all %>%
   mutate(
-    prechildconduct26_self = case_when(
-      Havechildbywave26 == 0 & is.na(prechildconduct26_self) & birth_wave == 16 ~ Y16SDQcconduct1,
-      Havechildbywave26 == 0 & is.na(prechildconduct26_self) & birth_wave == 21 ~ Y21SDQcconduct1,
-      Havechildbywave26 == 0 & is.na(prechildconduct26_self) & birth_wave == 26 ~ Y26SDQcconduct1,
-      TRUE ~ prechildconduct26_self
-    ),
     prechildemotional26_self = case_when(
-      Havechildbywave26 == 0 & is.na(prechildemotional26_self) & birth_wave == 16 ~ Y16SDQcemo1,
-      Havechildbywave26 == 0 & is.na(prechildemotional26_self) & birth_wave == 21 ~ Y21SDQcemo1,
-      Havechildbywave26 == 0 & is.na(prechildemotional26_self) & birth_wave == 26 ~ Y26SDQcemo1,
-      TRUE ~ prechildemotional26_self
+      Havechildbywave26 == 1 ~ prechildemotional26_self,
+      pre_wave_emo == 16 ~ Y16SDQcemo1,
+      pre_wave_emo == 21 ~ Y21SDQcemo1,
+      TRUE ~ NA_real_
+    ),
+    prechildconduct26_self = case_when(
+      Havechildbywave26 == 1 ~ prechildconduct26_self,
+      pre_wave_conduct == 16 ~ Y16SDQcconduct1,
+      pre_wave_conduct == 21 ~ Y21SDQcconduct1,
+      TRUE ~ NA_real_
     )
   )
 
-# Sanity checks
+# Sanity check
 discordant_all %>%
   group_by(zygos, Havechildbywave26) %>%
   summarise(
-    n_conduct              = sum(!is.na(prechildconduct26_self)),
-    mean_prechild_conduct  = mean(prechildconduct26_self, na.rm = TRUE),
-    sd_prechild_conduct    = sd(prechildconduct26_self, na.rm = TRUE),
-    n_emo                  = sum(!is.na(prechildemotional26_self)),
-    mean_prechild_emo      = mean(prechildemotional26_self, na.rm = TRUE),
-    sd_prechild_emo        = sd(prechildemotional26_self, na.rm = TRUE),
+    n_pre_emo      = sum(!is.na(prechildemotional26_self)),
+    n_post_emo     = sum(!is.na(postnatalemotional26_self)),
+    n_pre_conduct  = sum(!is.na(prechildconduct26_self)),
+    n_post_conduct = sum(!is.na(postnatalconduct26_self)),
     .groups = "drop"
   )
 
@@ -943,54 +564,45 @@ discordant_all %>%
 #---------------------------------------------------------------------------------------------------
 
 # To include time-elapsed we need to fill in for the non-parent twin as well
-# Clear and rebuild
-child_wave_info <- list(
-  list(age_var = "age16self", sdq_vars = c("Y16SDQcemo1", "Y16SDQcconduct1")),
-  list(age_var = "age21self", sdq_vars = c("Y21SDQcemo1", "Y21SDQcconduct1")),
-  list(age_var = "age26self", sdq_vars = c("Y26SDQcemo1", "Y26SDQcconduct1"))
-)
-
-discordant_all$Childtime_elapsedQtoAgeatfirstbirth <- NA_real_
-
-# Get pair reference age
+# NOTE (16/12/26): time from the pre-child questionnaire actually used (pre_wave) to the birth.
+# Previously this was based on the earliest wave with a score.
 discordant_all <- discordant_all %>%
   group_by(randomfamid) %>%
   mutate(ref_ageatfirstbirth = ageatfirstbirth[Havechildbywave26 == 1][1]) %>%
-  ungroup()
-
-# Fill for BOTH parents and co-twins using the pair's reference age
-for (info in child_wave_info) {
-  age_col <- info$age_var
-  sdq_cols <- info$sdq_vars
-  
-  discordant_all <- discordant_all %>%
-    mutate(
-      Childtime_elapsedQtoAgeatfirstbirth = if_else(
-        is.na(Childtime_elapsedQtoAgeatfirstbirth) &
-          rowSums(!is.na(across(all_of(sdq_cols)))) > 0 &
-          !is.na(.data[[age_col]]),
-        as.numeric(ref_ageatfirstbirth - .data[[age_col]]),
-        as.numeric(Childtime_elapsedQtoAgeatfirstbirth)
-      )
+  ungroup() %>%
+  mutate(
+    pre_wave_any = coalesce(pre_wave_emo, pre_wave_conduct),
+    Childtime_elapsedQtoAgeatfirstbirth = case_when(
+      pre_wave_any == 21 ~ as.numeric(ref_ageatfirstbirth - age21self),
+      pre_wave_any == 16 ~ as.numeric(ref_ageatfirstbirth - age16self),
+      TRUE ~ NA_real_
     )
-}
+  )
 
-# Then standardise
-discordant_all$Childtime_elapsedQtoAgeatfirstbirth <- 
-  as.numeric(scale(discordant_all$Childtime_elapsedQtoAgeatfirstbirth))
+# NOTE (16/12/26): time elapsed is kept in years for description only. It is not in the co-twin models,
+# because both twins in a pair have (almost) the same value, so it cannot explain a difference between them.
+
+# NOTE (16/12/26): the co-twin change models use COMPLETE PAIRS only (both twins have a change score),
+# to match the Y26 co-twin models
+cotwin_diff_emo     <- complete_pairs(discordant_all, "emo_diff")
+cotwin_diff_conduct <- complete_pairs(discordant_all, "conduct_diff")
+
+# Number of complete pairs, by zygosity
+table(cotwin_diff_emo$zygos_factor) / 2
+table(cotwin_diff_conduct$zygos_factor) / 2
 
 
 # ---- All discordant pairs (MZ + DZ combined) ----
 mixed_disc_emo_diff <- lmer(
-  emo_diff ~ Havechildbywave26  + Childtime_elapsedQtoAgeatfirstbirth + (1 | randomfamid),
-  data = discordant_all
+  emo_diff ~ Havechildbywave26 + (1 | randomfamid),
+  data = cotwin_diff_emo
 )
 summary(mixed_disc_emo_diff)
 confint(mixed_disc_emo_diff, method = "Wald")
 
 mixed_disc_conduct_diff <- lmer(
-  conduct_diff ~ Havechildbywave26 + Childtime_elapsedQtoAgeatfirstbirth +(1 | randomfamid),
-  data = discordant_all
+  conduct_diff ~ Havechildbywave26 + (1 | randomfamid),
+  data = cotwin_diff_conduct
 )
 summary(mixed_disc_conduct_diff)
 confint(mixed_disc_conduct_diff, method = "Wald")
@@ -999,14 +611,14 @@ confint(mixed_disc_conduct_diff, method = "Wald")
 # ---- MZ discordant pairs only (strongest genetic control) ----
 mixed_MZ_emo_diff <- lmer(
   emo_diff ~ Havechildbywave26 + (1 | randomfamid),
-  data = discordant_all %>% filter(zygos_factor == "MZ")
+  data = cotwin_diff_emo %>% filter(zygos_factor == "MZ")
 )
 summary(mixed_MZ_emo_diff)
 confint(mixed_MZ_emo_diff, method = "Wald")
 
 mixed_MZ_conduct_diff <- lmer(
   conduct_diff ~ Havechildbywave26 + (1 | randomfamid),
-  data = discordant_all %>% filter(zygos_factor == "MZ")
+  data = cotwin_diff_conduct %>% filter(zygos_factor == "MZ")
 )
 summary(mixed_MZ_conduct_diff)
 confint(mixed_MZ_conduct_diff, method = "Wald")
@@ -1015,13 +627,13 @@ confint(mixed_MZ_conduct_diff, method = "Wald")
 # ---- Test whether the effect differs between MZ and DZ pairs ----
 mixed_zyg_emo_diff <- lmer(
   emo_diff ~ Havechildbywave26 * zygos_factor + (1 | randomfamid),
-  data = discordant_all
+  data = cotwin_diff_emo
 )
 summary(mixed_zyg_emo_diff)   # interaction term = MZ vs DZ effect difference
 
 mixed_zyg_conduct_diff <- lmer(
   conduct_diff ~ Havechildbywave26 * zygos_factor + (1 | randomfamid),
-  data = discordant_all
+  data = cotwin_diff_conduct
 )
 summary(mixed_zyg_conduct_diff)
 
@@ -1292,8 +904,10 @@ for (dv in dv_list) {
         model <- lm(formula, data = data)
         
         # Get model coefficients
-        coefs <- summary(model)$coefficients
-        ci <- confint(model)
+        # Cluster-robust SEs, CIs and p-values (twins nested in families)
+        vc    <- sandwich::vcovCL(model, cluster = ~ randomfamid)
+        coefs <- lmtest::coeftest(model, vcov. = vc)
+        ci    <- lmtest::coefci(model, vcov. = vc)
         
         # Only extract the IV row (skip intercept)
         if (iv %in% rownames(coefs)) {

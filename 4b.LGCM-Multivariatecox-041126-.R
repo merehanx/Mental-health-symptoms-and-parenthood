@@ -203,7 +203,7 @@ fit_multiv_cox <- function(intercept_var, slope_var, group_label, cohort_label =
       CI_95         = paste0(sprintf("%.2f", s$conf.int[v, "lower .95"]),
                              " – ",
                              sprintf("%.2f", s$conf.int[v, "upper .95"])),
-      SE            = s$coef[v, "se(coef)"],
+      SE            = s$coef[v, "robust se"],
       P_value       = s$coef[v, "Pr(>|z|)"],
       stringsAsFactors = FALSE
     )

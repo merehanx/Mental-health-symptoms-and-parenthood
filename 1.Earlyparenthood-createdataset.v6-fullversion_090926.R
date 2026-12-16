@@ -1029,18 +1029,20 @@ df <- df %>%
     Y21SDQpemo1 = case_when(u1page >= cutoff_age ~ NA_real_, TRUE ~ Y21SDQpemo1),
     Y21SDQcconduct1 = case_when(u1cage1 >= cutoff_age ~ NA_real_, TRUE ~ Y21SDQcconduct1),
     Y21SDQcemo1 = case_when(u1cage1 >= cutoff_age ~ NA_real_, TRUE ~ Y21SDQcemo1),
-    Y21MFQc1 = case_when(u1cage1 >= cutoff_age ~ NA_real_, TRUE ~ Y21MFQc1),
-    Y26SDQcconduct1 = case_when(zmhage1 >= cutoff_age ~ NA_real_, TRUE ~ Y26SDQcconduct1),
-    Y26SDQcemo1 = case_when(zmhage1 >= cutoff_age ~ NA_real_, TRUE ~ Y26SDQcemo1),
-    Y26MFQc1 = case_when(zmhage1 >= cutoff_age ~ NA_real_, TRUE ~ Y26MFQc1)
+    Y21MFQc1 = case_when(u1cage1 >= cutoff_age ~ NA_real_, TRUE ~ Y21MFQc1)
+    
+    # NOTE (16/12/26): Y26 scores are NOT set to NA here any more.
+    # Y26 is not used in the growth models (script 3), and script 7b needs parents' Y26 scores
+    # to compare parents with non-parents. The Y26 _dropped columns above are still needed for 7b.
     
   
   )
 
 
 ##Should be 0 after removal of postnatal data
+# NOTE (16/12/26): changed from Y26 to Y21, because Y26 is no longer set to NA
 df %>%
-  filter(!is.na(Y26MFQc1) & zmhage1 >= cutoff_age) %>%
+  filter(!is.na(Y21MFQc1) & u1cage1 >= cutoff_age) %>%
   count()
 
 
