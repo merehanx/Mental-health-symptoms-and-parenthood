@@ -56,10 +56,10 @@ To maximise data quality, the following rules were applied:
   - Between-reporter discordance at the same wave: the twin’s self-report was prioritised
     over parent and co-twin reports. Participants who reported a child themselves were
     coded as parents, even if another reporter said they had no child. Participants who
-    reported no child themselves were not coded as parents based only on a parent or co-
-    twin report of a child; their status was decided using their other reports and CoTEDS
-    data. Cases that could not be resolved were coded as uncertain with child (-99) or
-    uncertain without child (-90).
+    reported no child themselves were not coded as parents based only on a parent or
+    co-twin report of a child; their status was decided using their other reports and
+    CoTEDS data. Cases that could not be resolved were coded as uncertain with child (-99)
+    or uncertain without child (-90).
   - Between-wave inconsistencies: pregnancies reported at earlier waves were assumed to
     result in a live birth unless the participant reported no child at a subsequent wave,
     in which case they were excluded from the "has child" group.
