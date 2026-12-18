@@ -237,7 +237,6 @@ lm_between_conduct <- lmer(Y26SDQcconduct1 ~ Havechildbywave26 + Extinterceptsel
 summary(lm_between_conduct)
 confint(lm_between_conduct)
 
-describe(emo_paired$Childtime_elapsedQtoAgeatfirstbirth)
 
 # ============================================================================
 # Design 2: Within-individuals (diff score ~ 1)

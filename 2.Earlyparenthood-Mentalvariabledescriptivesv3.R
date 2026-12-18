@@ -154,56 +154,46 @@ datadescribe <- c("Y4SDQpconduct1", "Y4SDQpemo1", "Y7SDQpconduct1", "Y7SDQpemo1"
                   "Y21SDQcemo1", "Y26SDQcconduct1", "Y26SDQcemo1")
 
 data[datadescribe] <- lapply(data[datadescribe], function(x) as.numeric(as.character(x)))
-# Scale the selected columns in your data frame
-data[datadescribe] <- scale(data[datadescribe])
-describe(data$Y4SDQpconduct1)
+# NOTE (16/12/26): the table now uses RAW scores (no longer z-scored first) and shows how many scores were
+# collected before vs after parenthood.
+#   N_before   = scores from people with no child, or more than 10 months before their first birth
+#   N_dropped  = scores after the first birth, or in the 10 months before it
+#   N_everyone = both together
+# Mean to Kurtosis describe the scores used in the analyses:
+#   ages 4 to 21 = N_before (growth models); age 26 = N_everyone (outcome in script 7b)
 
-# Create an empty data frame to store the results
-summary_df <- data.frame(
-  Variable = character(),
-  N = integer(),
-  Min = numeric(),
-  Max = numeric(),
-  Skewness = numeric(),
-  Kurtosis = numeric(),
-  stringsAsFactors = FALSE
-)
-
-# Loop through each variable in 'datadescribe' and calculate statistics
-for (var_name in datadescribe) {
-  # Check if the variable exists in the data frame
-  if (var_name %in% names(data)) {
-    # Calculate the number of non-missing values (N)
-    N_val <- sum(!is.na(data[[var_name]]))
-    
-    # Calculate the minimum and maximum values
-    min_val <- min(data[[var_name]], na.rm = TRUE)
-    max_val <- max(data[[var_name]], na.rm = TRUE)
-    
-    # Calculate skewness and kurtosis
-    skew_val <- skewness(data[[var_name]], na.rm = TRUE)
-    kurt_val <- kurtosis(data[[var_name]], na.rm = TRUE)
-    
-    # Add the results to the data frame
-    summary_df <- rbind(summary_df, data.frame(
-      Variable = var_name,
-      N = N_val,
-      Min = min_val,
-      Max = max_val,
-      Skewness = skew_val,
-      Kurtosis = kurt_val,
-      stringsAsFactors = FALSE
-    ))
-  } else {
-    cat("Variable", var_name, "not found in the data frame.\n")
-  }
+describe_scores <- function(var_name) {
+  score   <- data[[var_name]]
+  dropped <- data[[paste0(var_name, "_dropped")]]           # only exists for some age 16, 21 and 26 scores
+  if (is.null(dropped)) dropped <- rep(NA_real_, length(score))
+  
+  everyone   <- dplyr::coalesce(score, dropped)
+  is_dropped <- !is.na(dropped)
+  used       <- if (startsWith(var_name, "Y26")) everyone else everyone[!is_dropped]
+  
+  data.frame(
+    Variable    = var_name,
+    Age         = as.numeric(sub("^Y([0-9]+).*", "\\1", var_name)),
+    N_before    = sum(!is.na(everyone) & !is_dropped),
+    N_dropped   = sum(is_dropped),
+    N_everyone  = sum(!is.na(everyone)),
+    Described   = if (startsWith(var_name, "Y26")) "Everyone" else "Before parenthood / no child",
+    Mean        = mean(used, na.rm = TRUE),
+    SD          = sd(used, na.rm = TRUE),
+    Min         = min(used, na.rm = TRUE),
+    Max         = max(used, na.rm = TRUE),
+    Skewness    = e1071::skewness(used, na.rm = TRUE),
+    Kurtosis    = e1071::kurtosis(used, na.rm = TRUE)       # excess kurtosis: normal = 0
+  )
 }
 
-# Print the resulting summary data frame
-#! Remember to rename variables so it make sense
+summary_df <- do.call(rbind, lapply(datadescribe, describe_scores))
+summary_df[c("Mean", "SD", "Min", "Max", "Skewness", "Kurtosis")] <-
+  round(summary_df[c("Mean", "SD", "Min", "Max", "Skewness", "Kurtosis")], 2)
 
+#! Remember to rename variables so it make sense
 print(summary_df)
-write.xlsx(summary_df, "/Users/meredith/Desktop/Early parenthood project/4. Results/Descriptives / DescriptivesVariablesv2_311025.xlsx",  rowNames = TRUE, colNames = TRUE)
+write.xlsx(summary_df, "/Users/meredith/Desktop/Early parenthood project/4. Results/Descriptives /DescriptivesVariables_beforeafter_161226.xlsx", rowNames = FALSE)
 
 
 

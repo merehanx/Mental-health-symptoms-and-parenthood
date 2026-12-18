@@ -956,6 +956,56 @@ df %>%
   count(age_atfirstbirth_source)
 
 #--------------------------------------------------------------------------------------------------------------------------
+# Table 1. Descriptives of the raw SDQ scores (everyone)
+# NOTE (16/12/26): made here, BEFORE section 8, so it includes every raw score. Nothing has been dropped for
+# parenthood or pregnancy yet. Variables still have their original TEDS names (they are renamed in section 8).
+#--------------------------------------------------------------------------------------------------------------------------
+
+table1_vars <- tribble(
+  ~variable,      ~Age, ~Measure,             ~Informant,
+  "dsdqcont1",     4,   "Conduct problems",   "Parent",
+  "dsdqemot1",     4,   "Emotional problems", "Parent",
+  "gpsdqcont1",    7,   "Conduct problems",   "Parent",
+  "gpsdqemot1",    7,   "Emotional problems", "Parent",
+  "gtsdqcont1",    7,   "Conduct problems",   "Teacher",
+  "gtsdqemot1",    7,   "Emotional problems", "Teacher",
+  "ipsdqcont1",    9,   "Conduct problems",   "Parent",
+  "ipsdqemot1",    9,   "Emotional problems", "Parent",
+  "icsdqcont1",    9,   "Conduct problems",   "Self",
+  "icsdqemot1",    9,   "Emotional problems", "Self",
+  "itsdqcont1",    9,   "Conduct problems",   "Teacher",
+  "itsdqemot1",    9,   "Emotional problems", "Teacher",
+  "lpsdqcont1",   12,   "Conduct problems",   "Parent",
+  "lpsdqemot1",   12,   "Emotional problems", "Parent",
+  "lcsdqcont1",   12,   "Conduct problems",   "Self",
+  "lcsdqemot1",   12,   "Emotional problems", "Self",
+  "ltsdqcont1",   12,   "Conduct problems",   "Teacher",
+  "ltsdqemot1",   12,   "Emotional problems", "Teacher",
+  "ppbhsdqcont1", 16,   "Conduct problems",   "Parent",
+  "pcbhsdqcont1", 16,   "Conduct problems",   "Self",
+  "pcbhsdqemot1", 16,   "Emotional problems", "Self",
+  "u1psdqcont1",  21,   "Conduct problems",   "Parent",
+  "u1psdqemot1",  21,   "Emotional problems", "Parent",
+  "u1csdqcont1",  21,   "Conduct problems",   "Self",
+  "u1csdqemot1",  21,   "Emotional problems", "Self",
+  "zmhsdqcont1",  26,   "Conduct problems",   "Self",
+  "zmhsdqemot1",  26,   "Emotional problems", "Self"
+)
+
+# One row of descriptives per variable (kurtosis is excess kurtosis: normal = 0)
+table1_stats <- lapply(table1_vars$variable, function(v) {
+  d <- psych::describe(as.numeric(as.character(df[[v]])))
+  data.frame(N = d$n, Mean = d$mean, SD = d$sd, Min = d$min, Max = d$max,
+             Skewness = d$skew, Kurtosis = d$kurtosis)
+})
+
+table1 <- cbind(as.data.frame(table1_vars[c("Age", "Measure", "Informant")]),
+                round(do.call(rbind, table1_stats), 2))
+print(table1)
+write.xlsx(table1, "/Users/meredith/Desktop/Early parenthood project/4. Results/Descriptives /Table1_rawscores_161226.xlsx", rowNames = FALSE)
+
+
+#--------------------------------------------------------------------------------------------------------------------------
 #8.Create dataset, where we only use pre-conception mental health data
 # Need to only use data 10M before age of first birth (We are also excluding pregnancy mood)
 #--------------------------------------------------------------------------------------------------------------------------
@@ -1104,6 +1154,8 @@ parent_wave_info <- list(
   list(wave = "21", age_var = "u1page", sdq_vars = c("Y21SDQpconduct1", "Y21SDQpemo1")),
   list(wave = "16", age_var = "ppbhage", sdq_vars = c("Y16SDQpconduct1")),
   list(wave = "12", age_var = "lpqage", sdq_vars = c("Y12SDQpconduct1", "Y12SDQpemo1")),
+  # NOTE (17/12/26): added age 9, which was missing by mistake. icpage = age when parent AND child booklets were completed at 9
+  list(wave = "9",  age_var = "icpage", sdq_vars = c("Y9SDQpconduct1", "Y9SDQpemo1")),
   list(wave = "7",  age_var = "gpbage", sdq_vars = c("Y7SDQpconduct1", "Y7SDQpemo1")),
   list(wave = "4",  age_var = "dtwbage1", sdq_vars = c("Y4SDQpconduct1", "Y4SDQpemo1"))
 )
