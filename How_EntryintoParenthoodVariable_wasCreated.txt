@@ -6,7 +6,8 @@ multiple data sources across the Twins Early Development Study (TEDS) and Childr
 (CoTEDS). Given that different questionnaires and reporters were available at different
 waves, we developed a hierarchical coding scheme that maximised sample size while
 prioritising internal consistency across reporters and waves. R codes used to derive the
-variables can be found in: https://osf.io/hxd8c/.
+variables can be found in:
+https://github.com/merehanx/Mental-health-symptoms-and-parenthood.
 
 Data sources
 ------------
