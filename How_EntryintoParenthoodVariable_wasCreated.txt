@@ -1,0 +1,112 @@
+How ‘Entry into Parenthood’ as a variable was derived
+=====================================================
+
+Parenthood status and age at first birth were derived by combining information from
+multiple data sources across the Twins Early Development Study (TEDS) and Children of TEDS
+(CoTEDS). Given that different questionnaires and reporters were available at different
+waves, we developed a hierarchical coding scheme that maximised sample size while
+prioritising internal consistency across reporters and waves. R codes used to derive the
+variables can be found in: https://osf.io/hxd8c/.
+
+Data sources
+------------
+The following sources were used to identify participants who had entered parenthood:
+
+  - CoTEDS recruitment data, which asks parents, twins, and the twin's co-twin whether the
+    participant has a child or is expecting a baby, and records the age of the twin when
+    their first child was born (cotedsagechl).
+  - TEDS wave 21 questionnaires (self-, co-twin, and parent-report), which include items
+    on current children and pregnancy.
+  - TEDS wave 26 questionnaire (self-report only), which includes items on current
+    children and pregnancy.
+  - Coddington Life Events Scale items at ages 16, 21, and 26 (self-report), which include
+    items on getting pregnant or fathering a pregnancy. At ages 21 and 26, an additional
+    item asks about abortion in the past year.
+
+Parenthood status variables
+---------------------------
+Two binary variables were derived: Havechildbywave21 (coded 1 = yes, 0 = no) and
+Havechildbywave26 (coded 1 = yes, 0 = no). Uncertain cases were coded as -99 (probable
+parent, unable to verify) or -90 (probable non-parent, unable to verify).
+
+The age cut-off for Havechildbywave21 was set at 25 years, corresponding to the age of the
+oldest twin with consistent questionnaire return at wave 21 data collection (24.9 years).
+The age cut-off for Havechildbywave26 was set at 30 years: participants whose CoTEDS
+record showed an age at first birth of 30 years or older were removed from the dataset.
+Participants at or above the 25-year threshold were coded as NA for Havechildbywave21.
+This manuscript only used ‘Havechildbywave26’ as entry into parenthood.
+
+A participant was coded as having a child by a given wave if any of the following criteria
+were met, with all discordance and inconsistencies handled as described below:
+
+  - A live child was reported in CoTEDS.
+  - A live child was reported by any reporter at the corresponding TEDS wave.
+  - A pregnancy was reported at any prior wave, provided that (i) the participant did not
+    subsequently report an abortion, and (ii) no later wave contradicted the presence of a
+    child.
+
+A participant was coded as not having a child by a given wave if all available reports
+indicated no current child, no current pregnancy, or a pregnancy that ended in abortion,
+with concordance across reporters where multiple reports were available.
+
+Handling of discrepancies
+-------------------------
+To maximise data quality, the following rules were applied:
+
+  - Between-reporter discordance at the same wave: the twin’s self-report was prioritised
+    over parent and co-twin reports. Participants who reported a child themselves were
+    coded as parents, even if another reporter said they had no child. Participants who
+    reported no child themselves were not coded as parents based only on a parent or co-
+    twin report of a child; their status was decided using their other reports and CoTEDS
+    data. Cases that could not be resolved were coded as uncertain with child (-99) or
+    uncertain without child (-90).
+  - Between-wave inconsistencies: pregnancies reported at earlier waves were assumed to
+    result in a live birth unless the participant reported no child at a subsequent wave,
+    in which case they were excluded from the "has child" group.
+  - Abortions: participants who reported an abortion on the Coddington Life Events Scale
+    following a reported pregnancy were not classified as parents on the basis of that
+    pregnancy.
+  - Missing data: where reports from one source were missing, we accepted data from other
+    available sources provided no contradictory information was present.
+
+A quality check was conducted to confirm no overlap between the "has child" and "no child"
+groups at each wave.
+
+Age at first birth
+------------------
+Age at first birth (ageatfirstbirth) was derived chronologically to avoid overwriting
+earlier ages in participants with more than one child. For 1,126 of 1,560 participants
+classified as parents, age at first birth was available directly from CoTEDS records
+(cotedsagechl). For the remaining participants, age was imputed in the following order:
+
+  - Age of self-reported pregnancy at wave 16 (pcbhage1).
+  - Age at wave 21 questionnaire completion (parent-, self-, or co-twin-reported child).
+  - Age at wave 21 questionnaire completion plus 6 months, for pregnancies reported but
+    not yet resulting in a live birth at wave 21.
+  - Age at Coddington Life Events reporting at wave 21 (u2cage1), excluding pregnancies
+    ending in abortion.
+  - Age at wave 26 questionnaire completion (self-reported child), for participants who
+    had no child, or whose parenthood status was missing, at wave 21.
+  - Age at wave 26 questionnaire completion plus 6 months, for pregnancies reported at
+    wave 26.
+  - Age at Coddington Life Events reporting at wave 26, plus 6 months.
+
+The addition of 6 months for pregnancy-derived ages, where (expected) date of birth is
+unknown, reflects the estimated interval between questionnaire completion and birth. In
+one case, this adjustment resulted in an age at first birth of 25.1 years; this
+participant was retained given the wave 21 cut-off is defined by consistent questionnaire
+return rather than a strict age threshold. Six months were not added for pregnancies
+reported on the Coddington Life Events Scale at ages 16 and 21, because these items refer
+to the past year.
+
+Pre-conception mental health data
+---------------------------------
+To ensure that mental health measures preceded the transition to parenthood, a cut-off age
+of 10 months before age at first birth  was calculated for each participant with a child.
+Mental health data (SDQ conduct and emotional subscales) collected at ages 16 and 21, at
+or after this cut-off, were set to missing. This approach removes both postnatal mental
+health data and mental health data collected during pregnancy from the age 16 and 21 data.
+Age 26 scores were not set to missing, because they were used as the outcome in the
+postnatal analyses. Time elapsed between the most recent pre-conception questionnaire and
+age at first birth was calculated separately for parent-, teacher-, and self-reports,
+using the most recent available wave meeting the pre-conception criterion.
